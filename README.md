@@ -8,6 +8,15 @@ Personal phone dumps do not belong in this repository.
 
 The longer record of the December 2026 recovery, including the wipe, the restore, and the Applications error, is in [docs/RECOVERY.md](docs/RECOVERY.md).
 
+## Credits
+
+Michael Fitzmayer wrote the N-Gage emulator, the `ngflash` recovery tools, and `ngreset`. His work on the phone hardware, the start-up path, and the `C:` wipe is what made this recovery possible.
+
+- Emulator: [ngagesdk/ngage-emu](https://github.com/ngagesdk/ngage-emu)
+- `ngreset`: [device/ngreset](https://github.com/ngagesdk/ngage-emu/tree/main/device/ngreset)
+- `ngflash` and flashing notes: [tools/ngflash](https://github.com/ngagesdk/ngage-emu/tree/main/tools/ngflash) and [docs/FLASHING.md](https://github.com/ngagesdk/ngage-emu/blob/main/docs/FLASHING.md)
+- Toolchain used to build these recognizers: [ngagesdk/ngage-toolchain](https://github.com/ngagesdk/ngage-toolchain)
+
 ## What to put on the card
 
 Format is not required. The card needs:
@@ -36,7 +45,7 @@ rm -f /Volumes/NO\ NAME/system/recogs/._*
 4. `nguser.mdl` — copy contacts, calendar, notes, bookmarks, pinboard, mail, and photos to `E:\userdata\`, 20 files per boot.
 5. `ngrest.mdl` — copy the remaining saves and other user files to `E:\rest\`, 20 files per boot.
 6. Copy the recovered folders onto the computer and check them.
-7. If `C:` still cannot boot reliably, wipe `C:` with the author's `ngreset` card, then boot once with no card.
+7. If `C:` still cannot boot reliably, wipe `C:` with Michael Fitzmayer's `ngreset` card, then boot once with no card.
 8. `ngput.mdl` — copy the recovered personal files and game saves back to `C:`, 100 files per boot.
 9. `ngclean.mdl` — remove restored Java records and other leftovers that make Applications show System error.
 
@@ -48,7 +57,7 @@ Use `ngback.mdl` only after the smaller copies have worked. A full `C:` walk has
 
 `ngrescue` is source only. It moves files off `C:` when free space is low. Do not use it on a phone that already has free space.
 
-`ngreset` is a separate card kit from the N-Gage emulator author. It erases and formats `C:`. It does not reflash the firmware. Back up first. Details are in [docs/RECOVERY.md](docs/RECOVERY.md).
+`ngreset` is Michael Fitzmayer's card kit from [ngage-emu](https://github.com/ngagesdk/ngage-emu/tree/main/device/ngreset). It erases and formats `C:`. It does not reflash the firmware. Back up first. Details are in [docs/RECOVERY.md](docs/RECOVERY.md). His `ngflash` tools are the path for a phone that needs a firmware flash or a box-based `C:` format.
 
 ## After each boot
 

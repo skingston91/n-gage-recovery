@@ -4,6 +4,14 @@ These notes record what worked on one original Nokia N-Gage (NEM-4) in December 
 
 Use one recognizer at a time. After every phone boot, copy the new logs and recovered folders onto the computer before the next boot.
 
+## Credits
+
+Michael Fitzmayer ([mupfdev](https://github.com/mupfdev), [ngagesdk](https://github.com/ngagesdk)) wrote the N-Gage emulator and the recovery tools that sit beside it. This recovery used his `ngreset` card to wipe `C:`, and it relied on the emulator, `ngflash`, and [FLASHING.md](https://github.com/ngagesdk/ngage-emu/blob/main/docs/FLASHING.md) to understand how the original N-Gage starts, formats `C:`, and can be recovered. The recognizers here were built with his [N-Gage toolchain](https://github.com/ngagesdk/ngage-toolchain).
+
+- [ngage-emu](https://github.com/ngagesdk/ngage-emu)
+- [ngreset](https://github.com/ngagesdk/ngage-emu/tree/main/device/ngreset)
+- [ngflash](https://github.com/ngagesdk/ngage-emu/tree/main/tools/ngflash)
+
 ## Symptoms and first checks
 
 - A white screen with a full `C:` is a different fault. This kit is for a phone that starts and then dies, or that reports a startup failure, while `C:` still opens.
@@ -45,7 +53,7 @@ Before any wipe, check that the computer backup contains the personal files and 
 
 ## Wipe C: with ngreset
 
-`ngreset` comes from the N-Gage emulator author. It is not stored in this repository. The kit places:
+`ngreset` is Michael Fitzmayer's card kit from [ngage-emu](https://github.com/ngagesdk/ngage-emu/tree/main/device/ngreset). It is not stored in this repository. The kit places:
 
 ```text
 E:\System\Programs\SharedDataServer.exe
