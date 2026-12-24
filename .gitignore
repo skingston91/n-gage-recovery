@@ -4,6 +4,9 @@ userdata/
 backup/
 rest/
 probe/
+put/
+clean/
+ngreset/
 *.cdb
 *.dat
 copy.txt

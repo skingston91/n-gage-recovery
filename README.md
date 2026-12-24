@@ -6,6 +6,8 @@ These programs are Symbian recognizers. AppArc loads every `.mdl` in `?:\system\
 
 Personal phone dumps do not belong in this repository.
 
+The longer record of the December 2026 recovery, including the wipe, the restore, and the Applications error, is in [docs/RECOVERY.md](docs/RECOVERY.md).
+
 ## What to put on the card
 
 Format is not required. The card needs:
@@ -15,6 +17,10 @@ E:\system\recogs\<one-tool>.mdl
 ```
 
 Copy only one recognizer into `recogs` at a time. Leave the others out, or keep them in a folder the phone does not scan, such as `E:\system\disabled\`.
+
+```sh
+scripts/install-tool.sh "/Volumes/NO NAME" ngprobe
+```
 
 On macOS, delete AppleDouble files before the card goes back in the phone:
 
@@ -29,22 +35,32 @@ rm -f /Volumes/NO\ NAME/system/recogs/._*
 3. `nglog.mdl` — copy `C:\Nokia\StarterMonLog.txt` to the card.
 4. `nguser.mdl` — copy contacts, calendar, notes, bookmarks, pinboard, mail, and photos to `E:\userdata\`, 20 files per boot.
 5. `ngrest.mdl` — copy the remaining saves and other user files to `E:\rest\`, 20 files per boot.
+6. Copy the recovered folders onto the computer and check them.
+7. If `C:` still cannot boot reliably, wipe `C:` with the author's `ngreset` card, then boot once with no card.
+8. `ngput.mdl` — copy the recovered personal files and game saves back to `C:`, 100 files per boot.
+9. `ngclean.mdl` — remove restored Java records and other leftovers that make Applications show System error.
 
 Use `ngback.mdl` only after the smaller copies have worked. A full `C:` walk has crashed a phone that the 20-file copies survived.
 
 `ngfix.mdl` deletes named corrupt folders. Edit the paths in `tools/ngfix/src/ngfix.cpp` to match the listing from that phone. Do not run it against folders you have not identified.
 
+`ngclean.mdl` also deletes phone-specific leftovers: `Appinst.ini`, empty emulator folders, and favourites. Edit those paths before using it on another phone. Disable `ngput.mdl` before the cleanup boot.
+
 `ngrescue` is source only. It moves files off `C:` when free space is low. Do not use it on a phone that already has free space.
+
+`ngreset` is a separate card kit from the N-Gage emulator author. It erases and formats `C:`. It does not reflash the firmware. Back up first. Details are in [docs/RECOVERY.md](docs/RECOVERY.md).
 
 ## After each boot
 
-The copy tools stop after 20 new files and show one of:
+The copy tools stop after their file budget and show one of:
 
-- `USER more` or `REST more` — budget used, boot again
-- `USER partial` or `REST partial` — the pass finished, but a file was recopied or a path failed
-- `USER done` or `REST done` — nothing new to copy and no errors
+- `USER more`, `REST more`, or `PUT more` — budget used, boot again
+- `USER partial`, `REST partial`, or `PUT partial` — the pass finished, but a file was recopied or a path failed
+- `USER done`, `REST done`, or `PUT done` — nothing new to copy and no errors
 
-Read `E:\userdata\copy.txt` or `E:\rest\copy.txt` on a computer. Copy the recovered folders off the card before the next phone boot.
+`ngclean.mdl` shows `CLEAN done` when the cleanup pass finishes with no errors.
+
+Read the matching log on a computer. Copy the recovered folders off the card before the next phone boot.
 
 ## If the phone stops on the Nokia logo
 
@@ -56,12 +72,14 @@ Do not keep rebooting with the card inserted.
 
 - `C:\system\Data\backgroundimage.mbm` powered the phone off while it was being read. `ngrest.mdl` skips that file.
 - A file can still appear in a directory listing after its contents return `KErrCorrupt` (`-20`).
-- `C:\system\Data\CntModel.ini` can change size across boots. A size check will copy it again and the user-data tool may never say done.
-- A full recursive backup can overflow a small stack or run long enough for the phone to reset. The later copy tools keep a 1 KB buffer on the heap and copy at most 20 files per boot.
+- A directory list failure can be temporary. Skip the file that failed. Do not blacklist the folder.
+- `C:\system\Data\CntModel.ini` can change size across boots. `ngput.mdl` leaves an existing `CntModel.ini` in place so the restore can finish.
+- Restoring `C:\system\midp` `.jad` records without the matching `.jar` programs makes Applications show System error. `ngput.mdl` leaves those Java records on the card. `ngclean.mdl` removes them if an earlier restore already copied them.
+- A full recursive backup can overflow a small stack or run long enough for the phone to reset. The later copy tools keep a 1 KB buffer on the heap and copy a fixed number of files per boot.
 
 ## Build
 
-The plugins in `plugins/` are the builds used on the phone. To rebuild, use the N-Gage homebrew toolchain and set `NGAGESDK` to the SDK root:
+The plugins in `plugins/` are the builds used on the phone, except `ngput.mdl`, which is the safer rebuild described in the recovery notes. To rebuild, use the N-Gage homebrew toolchain and set `NGAGESDK` to the SDK root:
 
 ```sh
 cd tools/nguser
