@@ -8,6 +8,24 @@ Personal phone dumps do not belong in this repository.
 
 The longer record of the December 2026 recovery, including the wipe, the restore, and the Applications error, is in [docs/RECOVERY.md](docs/RECOVERY.md).
 
+## How to use
+
+1. Copy the memory card to the computer before changing it. Keep that copy until the phone is healthy again.
+2. Put the card in the computer and install one tool:
+
+```sh
+scripts/install-tool.sh "/Volumes/NO NAME" ngprobe
+```
+
+3. Eject the card, put it in the phone, and boot. Wait for the tool screen, or for the phone to finish starting if the screen is brief.
+4. Put the card back in the computer. Read the tool log, and copy any new recovered folders off the card.
+5. Repeat with the next tool in the safe order below. Use one recognizer at a time.
+6. When the personal files and saves you want are on the computer, stop. A wipe of `C:` deletes the phone copy, so check the computer backup first.
+7. After a wipe, boot once with no card. Then restore with `ngput.mdl`, and run `ngclean.mdl` if Applications shows System error.
+8. When the phone is healthy, remove every recovery `.mdl` from `system/recogs` and put the card's own files back.
+
+Game saves live on the phone `C:` drive. The games themselves live on the MMC. Restoring saves does not put the games back on the card.
+
 ## Credits
 
 Michael Fitzmayer wrote the N-Gage emulator, the `ngflash` recovery tools, and `ngreset`. His work on the phone hardware, the start-up path, and the `C:` wipe is what made this recovery possible.
