@@ -20,6 +20,7 @@ const TInt KMaxDepth = 10;
 _LIT(KRoot, "E:\\rest\\");
 _LIT(KLog, "E:\\rest\\copy.txt");
 _LIT(KDone, "E:\\rest\\done.txt");
+_LIT(KFailed, "E:\\rest\\failed.txt");
 
 _LIT(KBackground, "C:\\system\\Data\\backgroundimage.mbm");
 _LIT(KWelcome, "C:\\system\\Data\\welcomeimage.mbm");
@@ -61,7 +62,7 @@ class CRestRecognizer : public CApaDataRecognizerType
 class TRestCopy
 {
   public:
-    TRestCopy() : iLineCount(0), iLogOpen(EFalse), iCopied(0), iSkipped(0), iErrors(0), iBudget(KMaxNew) {}
+    TRestCopy() : iLineCount(0), iLogOpen(EFalse), iCopied(0), iSkipped(0), iErrors(0), iDirErrors(0), iBudget(KMaxNew) {}
     void Run();
 
   private:
@@ -70,6 +71,12 @@ class TRestCopy
     void LogFmt(TRefByValue<const TDesC> aFmt, ...);
     TFileName DestFor(const TDesC &aSrc);
     TInt DestSize(const TDesC &aPath);
+    TBool SamePath(const TDesC &aLeft, const TDesC &aRight);
+    TBool IsDirPath(const TDesC &aPath);
+    TBool IsFailed(const TDesC &aSrc);
+    void RememberFailed(const TDesC &aSrc);
+    void SeedFailed();
+    void RecoverHang();
     TInt CopyOne(const TDesC &aSrc);
     void CopyTree(const TDesC &aSrc, TInt aDepth);
     void ShowWindowL();
@@ -83,6 +90,7 @@ class TRestCopy
     TInt iCopied;
     TInt iSkipped;
     TInt iErrors;
+    TInt iDirErrors;
     TInt iBudget;
     TBuf8<1024> iBuf;
 };
@@ -135,16 +143,160 @@ TInt TRestCopy::DestSize(const TDesC &aPath)
     return entry.iSize;
 }
 
+TBool TRestCopy::SamePath(const TDesC &aLeft, const TDesC &aRight)
+{
+    return aLeft.CompareF(aRight) == 0;
+}
+
+TBool TRestCopy::IsDirPath(const TDesC &aPath)
+{
+    TInt len = aPath.Length();
+    return len > 0 && (aPath[len - 1] == '\\' || aPath[len - 1] == '/');
+}
+
+TBool TRestCopy::IsFailed(const TDesC &aSrc)
+{
+    // Directory listings and hang-on-entry must be retried. Ignore any
+    // failed.txt line that names a directory (trailing slash).
+    if (IsDirPath(aSrc)) {
+        return EFalse;
+    }
+    RFile file;
+    if (file.Open(iFs, KFailed, EFileRead | EFileShareAny) != KErrNone) {
+        return EFalse;
+    }
+    TBuf8<280> line;
+    TBuf8<64> chunk;
+    TBool found = EFalse;
+    TInt err = KErrNone;
+    while (!found && err == KErrNone) {
+        err = file.Read(chunk);
+        if (err != KErrNone || chunk.Length() == 0) {
+            break;
+        }
+        for (TInt i = 0; i < chunk.Length(); i++) {
+            TUint8 ch = chunk[i];
+            if (ch == '\n' || ch == '\r') {
+                if (line.Length() > 0) {
+                    TBuf<280> wide;
+                    wide.Copy(line);
+                    if (!IsDirPath(wide) && SamePath(wide, aSrc)) {
+                        found = ETrue;
+                        break;
+                    }
+                    line.Zero();
+                }
+            } else if (line.Length() < line.MaxLength()) {
+                line.Append(ch);
+            }
+        }
+    }
+    if (!found && line.Length() > 0) {
+        TBuf<280> wide;
+        wide.Copy(line);
+        found = !IsDirPath(wide) && SamePath(wide, aSrc);
+    }
+    file.Close();
+    return found;
+}
+
+void TRestCopy::RememberFailed(const TDesC &aSrc)
+{
+    if (IsDirPath(aSrc) || IsFailed(aSrc)) {
+        return;
+    }
+    RFile file;
+    TInt err = file.Open(iFs, KFailed, EFileWrite | EFileShareAny);
+    if (err != KErrNone) {
+        err = file.Create(iFs, KFailed, EFileWrite | EFileShareAny);
+    }
+    if (err != KErrNone) {
+        return;
+    }
+    TInt pos = 0;
+    file.Seek(ESeekEnd, pos);
+    TBuf8<280> out;
+    out.Copy(aSrc.Left(278));
+    out.Append(_L8("\r\n"));
+    file.Write(out);
+    file.Flush();
+    file.Close();
+    LogFmt(_L("failed %S"), &aSrc);
+}
+
+void TRestCopy::SeedFailed()
+{
+    RememberFailed(KBackground);
+    RememberFailed(KRealPlayer);
+    RememberFailed(KCommon);
+    _LIT(KBadCfg, "C:\\system\\Apps\\GameMgr\\6R72.cfg");
+    RememberFailed(KBadCfg);
+}
+
+void TRestCopy::RecoverHang()
+{
+    RFile file;
+    if (file.Open(iFs, KLog, EFileRead | EFileShareAny) != KErrNone) {
+        return;
+    }
+    TBuf8<280> line;
+    TBuf8<280> lastTry;
+    TBuf8<64> chunk;
+    TInt err = KErrNone;
+    while (err == KErrNone) {
+        err = file.Read(chunk);
+        if (err != KErrNone || chunk.Length() == 0) {
+            break;
+        }
+        for (TInt i = 0; i < chunk.Length(); i++) {
+            TUint8 ch = chunk[i];
+            if (ch == '\n' || ch == '\r') {
+                if (line.Length() >= 4 && line.Left(4) == _L8("try ")) {
+                    lastTry.Copy(line.Mid(4));
+                } else if (line.Length() > 0) {
+                    lastTry.Zero();
+                }
+                line.Zero();
+            } else if (line.Length() < line.MaxLength()) {
+                line.Append(ch);
+            }
+        }
+    }
+    if (line.Length() >= 4 && line.Left(4) == _L8("try ")) {
+        lastTry.Copy(line.Mid(4));
+    }
+    file.Close();
+    if (lastTry.Length() > 0) {
+        TBuf<280> wide;
+        wide.Copy(lastTry);
+        // A hang while entering a directory is not a permanent folder failure.
+        if (!IsDirPath(wide)) {
+            RememberFailed(wide);
+        }
+    }
+}
+
 TInt TRestCopy::CopyOne(const TDesC &aSrc)
 {
+    if (IsFailed(aSrc)) {
+        iSkipped++;
+        LogFmt(_L("skip %S"), &aSrc);
+        return KErrNone;
+    }
+    TFileName dst = DestFor(aSrc);
+    // System.ini changes size every boot, so one good copy is enough.
+    if (SamePath(aSrc, KSystemIni) && DestSize(dst) >= 0) {
+        iSkipped++;
+        return KErrNone;
+    }
     TEntry src;
     TInt err = iFs.Entry(aSrc, src);
     if (err != KErrNone) {
         iErrors++;
         LogFmt(_L("src %d %S"), err, &aSrc);
+        RememberFailed(aSrc);
         return err;
     }
-    TFileName dst = DestFor(aSrc);
     if (DestSize(dst) == src.iSize) {
         iSkipped++;
         return KErrNone;
@@ -152,6 +304,7 @@ TInt TRestCopy::CopyOne(const TDesC &aSrc)
     if (iBudget <= 0) {
         return KErrNone;
     }
+    LogFmt(_L("try %S"), &aSrc);
     TParsePtrC parse(dst);
     iFs.MkDirAll(parse.DriveAndPath());
     RFile in, out;
@@ -159,6 +312,7 @@ TInt TRestCopy::CopyOne(const TDesC &aSrc)
     if (err != KErrNone) {
         iErrors++;
         LogFmt(_L("open %d %S"), err, &aSrc);
+        RememberFailed(aSrc);
         return err;
     }
     err = out.Replace(iFs, dst, EFileWrite);
@@ -192,6 +346,7 @@ TInt TRestCopy::CopyOne(const TDesC &aSrc)
         iFs.Delete(dst);
         iErrors++;
         LogFmt(_L("copy %d %S"), err, &aSrc);
+        RememberFailed(aSrc);
         return err;
     }
     iCopied++;
@@ -202,9 +357,15 @@ TInt TRestCopy::CopyOne(const TDesC &aSrc)
 
 void TRestCopy::CopyTree(const TDesC &aSrc, TInt aDepth)
 {
-    if (aDepth > KMaxDepth || iBudget <= 0) {
+    if (aDepth > KMaxDepth) {
+        iDirErrors++;
+        LogFmt(_L("depth %S"), &aSrc);
         return;
     }
+    if (iBudget <= 0) {
+        return;
+    }
+    LogFmt(_L("try %S"), &aSrc);
     CDir *list = NULL;
     TFileName wild(aSrc);
     wild.Append(_L("*"));
@@ -212,6 +373,7 @@ void TRestCopy::CopyTree(const TDesC &aSrc, TInt aDepth)
                           ESortNone, list);
     if (err != KErrNone) {
         iErrors++;
+        iDirErrors++;
         LogFmt(_L("dir %d %S"), err, &aSrc);
         return;
     }
@@ -308,6 +470,7 @@ void TRestCopy::Run()
         return;
     }
     iFs.MkDirAll(KRoot);
+    RecoverHang();
     if (iLog.Open(iFs, KLog, EFileWrite | EFileShareAny) != KErrNone &&
         iLog.Create(iFs, KLog, EFileWrite | EFileShareAny) != KErrNone) {
         iLogOpen = EFalse;
@@ -318,8 +481,7 @@ void TRestCopy::Run()
         Log(_L("rest copy start"));
     }
 
-    // Reading backgroundimage.mbm has powered the phone off mid-copy twice.
-    Log(_L("skip backgroundimage.mbm"));
+    SeedFailed();
     CopyOne(KWelcome);
     CopyOne(KCbs2);
     CopyOne(KPushedDb);
@@ -352,7 +514,7 @@ void TRestCopy::Run()
     AddLine(line);
     LogFmt(_L("copied %d skipped %d errors %d left %d"), iCopied, iSkipped, iErrors, iBudget);
 
-    if (iBudget > 0 && iErrors == 0 && iCopied == 0) {
+    if (iBudget > 0 && iErrors == 0 && iDirErrors == 0 && iCopied == 0) {
         RFile done;
         if (done.Replace(iFs, KDone, EFileWrite) == KErrNone) {
             _LIT8(KOk, "rest complete\r\n");
