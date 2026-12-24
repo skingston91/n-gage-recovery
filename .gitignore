@@ -1,0 +1,16 @@
+# Phone dumps stay off this repo. They can contain contacts, messages, and photos.
+from-phone/
+userdata/
+backup/
+rest/
+probe/
+*.cdb
+*.dat
+copy.txt
+clist.txt
+StarterMonLog.txt
+
+# Build output
+tools/*/out/
+.DS_Store
+._*
